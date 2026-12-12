@@ -1,9 +1,9 @@
 [project]
 name = "enablement-tagger-mcp"
-version = "0.2.0"
-description = "MCP server for tagging and analyzing enablement data"
+version = "0.3.0"
+description = "MCP server: Claude tags enablement feedback, Python keeps the counts honest"
 requires-python = ">=3.10"
-dependencies = ["mcp>=2.3,<3"]
+dependencies = ["mcp==2.3.0"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

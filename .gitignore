@@ -2,11 +2,7 @@
 __pycache__/
 .pytest_cache/
 *.db
-exports/
-.id_salt
 
 # Real data never goes to GitHub. Only the fictional sample is tracked.
 data/*
-!data/public/
-data/public/*
-!data/public/sample_office_hours_questions.csv
+!data/sample_office_hours_questions.csv
