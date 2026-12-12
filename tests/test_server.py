@@ -129,11 +129,26 @@ def test_the_same_item_twice_in_one_batch_is_rejected():
     assert (topics["prompting"], topics["model-choice"]) == (1, 0)  # the first decision stands
 
 
+def test_batch_limits_are_enforced(monkeypatch):
+    monkeypatch.setattr(server, "MAX_BATCH", 5)
+    load_sample()
+    # Reading: any requested size is clamped to between 1 and the limit.
+    assert len(ok("get_untagged_items", {"limit": 1000})["items"]) == 5
+    assert len(ok("get_untagged_items", {"limit": 0})["items"]) == 1
+    # Tagging: an oversized batch is refused as a whole, and nothing is saved.
+    too_many = [{"item_id": i, "tags": ["prompting", "quick-answer"]} for i in range(1, 7)]
+    assert "at most 5" in error("tag_items", {"assignments": too_many})
+    assert ok("tag_summary")["tagged_items"] == 0
+
+
 # --- Guardrail: only a person changes the taxonomy --------------------------
 
 def test_claude_has_no_tool_that_writes_the_taxonomy(sandbox):
     before = (sandbox / "taxonomy.json").read_text()
+    # Call every one of the five tools; none of them may change the file.
+    ok("get_taxonomy")
     load_sample()
+    ok("get_untagged_items")
     ok("tag_items", {"assignments": [{"item_id": 1, "tags": ["prompting", "quick-answer"]}]})
     ok("tag_summary")
     assert (sandbox / "taxonomy.json").read_text() == before
@@ -198,6 +213,13 @@ def test_only_the_text_column_is_stored_and_personal_details_are_removed(sandbox
     assert b"Jane Doe" not in raw_db and b"jane@example.com" not in raw_db
 
 
+def test_blank_rows_are_skipped_and_counted(sandbox):
+    write(sandbox, "gaps.csv", 'text\nFirst comment\n"   "\nSecond comment\n')  # row 2 is only spaces
+    result = ok("import_csv", {"path": "gaps.csv"})
+    assert (result["imported"], result["blank_rows"]) == (2, 1)
+    assert [i["text"] for i in ok("get_untagged_items")["items"]] == ["First comment", "Second comment"]
+
+
 def test_reimporting_the_same_file_does_not_duplicate():
     load_sample()
     assert load_sample() == {"file": SAMPLE, "imported": 0, "already_loaded": 40, "blank_rows": 0, "redactions": 0}
@@ -222,7 +244,10 @@ def test_cannot_read_outside_the_data_folder(path):
 
 
 def test_cannot_escape_with_a_symlink(sandbox):
-    (sandbox / "data" / "sneaky.csv").symlink_to(sandbox / "taxonomy.json")
+    try:
+        (sandbox / "data" / "sneaky.csv").symlink_to(sandbox / "taxonomy.json")
+    except OSError:
+        pytest.skip("This OS doesn't allow creating symlinks without extra permissions.")
     assert "inside the data folder" in error("import_csv", {"path": "sneaky.csv"})
 
 
@@ -241,11 +266,16 @@ def test_bad_files_get_clear_errors(sandbox, monkeypatch):
 def test_every_tool_call_is_audited_including_failures(sandbox):
     load_sample()
     call("import_csv", {"path": "/etc/passwd"})
-    ok("get_untagged_items", {"limit": 2})
+    comment = ok("get_untagged_items", {"limit": 1})["items"][0]
+    ok("tag_items", {"assignments": [{"item_id": comment["item_id"], "tags": ["getting-started", "needs-guide"]}]})
+
     with sqlite3.connect(sandbox / "test.db") as conn:
         log = conn.execute("SELECT tool, outcome, arguments FROM audit_log ORDER BY id").fetchall()
     assert [(tool, outcome) for tool, outcome, _ in log] == [
-        ("import_csv", "ok"), ("import_csv", "error"), ("get_untagged_items", "ok"),
+        ("import_csv", "ok"), ("import_csv", "error"), ("get_untagged_items", "ok"), ("tag_items", "ok"),
     ]
-    # The log records what happened, not the data: no comment text in it.
-    assert all("license" not in args.lower() for _, _, args in log)
+    # Arguments are recorded exactly...
+    assert json.loads(log[1][2]) == {"path": "/etc/passwd"}
+    assert json.loads(log[3][2])["assignments"][0]["tags"] == ["getting-started", "needs-guide"]
+    # ...but the comment Claude read and tagged appears nowhere in the log.
+    assert all(comment["text"] not in args for _, _, args in log)
