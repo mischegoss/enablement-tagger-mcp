@@ -111,7 +111,7 @@ To use your own data, put a CSV in `data/` and tell Claude the file name and whi
 ## Tests
 
 ```bash
-pip install pytest
+pip install -r requirements-dev.txt
 pytest
 ```
 
