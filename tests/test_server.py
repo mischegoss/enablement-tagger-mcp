@@ -75,13 +75,13 @@ def test_full_loop_counts_come_from_the_database():
 
     ok("tag_items", {"assignments": [
         {"item_id": 1, "tags": ["getting-started", "quick-answer"]},
-        {"item_id": 2, "tags": ["access-licensing", "needs-escalation"]},
-        {"item_id": 3, "tags": ["data-privacy", "access-licensing", "needs-escalation"]},
+        {"item_id": 2, "tags": ["access-and-seats", "needs-escalation"]},
+        {"item_id": 3, "tags": ["data-and-compliance", "access-and-seats", "needs-escalation"]},
     ]})
     summary = ok("tag_summary")
     assert (summary["tagged_items"], summary["complete"]) == (3, False)
     topics = {row["tag"]: row for row in summary["categories"]["topic"]}
-    assert (topics["access-licensing"]["count"], topics["access-licensing"]["percent"]) == (2, 66.7)
+    assert (topics["access-and-seats"]["count"], topics["access-and-seats"]["percent"]) == (2, 66.7)
     assert topics["prompting"]["count"] == 0  # zero-count tags still appear
     follow_up = {row["tag"]: row["count"] for row in summary["categories"]["follow_up"]}
     assert follow_up["needs-escalation"] == 2
