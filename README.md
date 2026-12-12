@@ -40,6 +40,22 @@ get_taxonomy -> import_csv -> get_untagged_items -> tag_items -> tag_summary
 | `tag_items` | Validates and saves Claude's tags. Rejects invalid ones with a reason |
 | `tag_summary` | Counts per tag. The only numbers that belong in a report |
 
+## See it run
+
+A real run in Claude Code on the 40 sample questions.
+
+**The server connects, with its five tools.**
+
+![Claude Code's MCP server list showing enablement-tagger connected with 5 tools](docs/images/02-mcp-connected.png)
+
+**One prompt imports and tags everything.** Claude called the server five times. One call failed, and Claude recovered on its own; the [audit log](#checking-the-results) records which call it was. All 40 questions were tagged and none were rejected.
+
+![Claude Code importing and tagging the sample, then showing a table of topic counts and percentages](docs/images/03-tagging-run-topics.png)
+
+**Claude points out the tags that were judgment calls,** which is where a person's review matters most. See [Human in the loop](#human-in-the-loop).
+
+![The follow-up counts table, followed by Claude's list of tags it flagged for a person to check](docs/images/04-tagging-run-follow-ups.png)
+
 ## Human in the loop
 
 Claude does the reading. People keep control of three things:
@@ -73,6 +89,7 @@ Each one is enforced in code, so it holds even if Claude is confused or the comm
 | `taxonomy.json` | The categories and tag definitions. Edited by people only |
 | `data/` | Where CSVs go. Only the fictional sample is committed |
 | `tests/test_server.py` | One test per guardrail, run through a real MCP client |
+| `docs/images/` | Screenshots used in this README |
 | `requirements.txt`, `requirements-dev.txt` | Pinned dependencies to run the server, and to run the tests |
 
 ## Setup
@@ -146,6 +163,8 @@ pytest
 ```
 
 The 23 tests cover each guardrail above, through a real MCP client, the same way Claude calls the server. Each test was checked by breaking the guardrail it covers and confirming the test fails.
+
+![pytest output: collected 23 items, 23 passed](docs/images/01-tests-pass.png)
 
 ## Data handling
 
