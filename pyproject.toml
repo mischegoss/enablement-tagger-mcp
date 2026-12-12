@@ -1,9 +1,12 @@
+# Project metadata and test settings.
+# Dependencies live in requirements.txt (runtime) and requirements-dev.txt
+# (tests), so there's one place to change a version.
+
 [project]
 name = "enablement-tagger-mcp"
 version = "0.3.0"
 description = "MCP server: Claude tags enablement feedback, Python keeps the counts honest"
-requires-python = ">=3.10"
-dependencies = ["mcp==2.3.0"]
+requires-python = ">=3.10"  # tested on 3.10 and 3.13
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
