@@ -20,7 +20,7 @@ Some work needs judgment, and some needs to come out the same every time. LLMs a
 | | Refuses files outside the data folder |
 | | Logs every tool call |
 
-Every number in the final report comes from a database query, and every tag can be traced to the comment it describes.
+Every number in the final report is computed by Python from the stored tags, and every tag can be traced to the comment it describes.
 
 ## How it works
 
@@ -36,7 +36,7 @@ get_taxonomy -> import_csv -> get_untagged_items -> tag_items -> tag_summary
 |---|---|
 | `get_taxonomy` | Returns the categories and tag definitions Claude must use |
 | `import_csv` | Loads one text column from a CSV in `data/`, with personal details removed |
-| `get_untagged_items` | Hands Claude the next batch of comments to tag |
+| `get_untagged_items` | Hands Claude the next batch of comments that need tags, including any that no longer fit after a taxonomy change |
 | `tag_items` | Validates and saves Claude's tags. Rejects invalid ones with a reason |
 | `tag_summary` | Counts per tag. The only numbers that belong in a report |
 
@@ -45,8 +45,8 @@ get_taxonomy -> import_csv -> get_untagged_items -> tag_items -> tag_summary
 Claude does the reading. People keep control of three things:
 
 1. **A person owns the taxonomy.** Claude has no tool that can change `taxonomy.json`. Only a person editing the file can add, rename, or remove a tag. When the taxonomy changes, any comment whose tags no longer fit (a renamed tag, a new category) automatically goes back into the `get_untagged_items` queue, and `tag_summary` lists any old tags under `retired_tags_still_in_use`. Nothing quietly drops out of the counts.
-2. **A person approves the actions.** MCP clients like Claude Desktop and Claude Code ask before running a tool. Keep that on, especially for `import_csv`, so you see which file is being loaded.
-3. **A person checks the results before they're shared.** Every tag is stored, so you can spot-check individual comments before reporting. `tag_summary` says whether tagging is `complete`, and the audit log shows every call that was made.
+2. **A person approves the actions.** MCP clients like Claude Desktop and Claude Code ask before running a tool by default. Keep that on, especially for `import_csv`, so you see which file is being loaded.
+3. **A person checks the results before they're shared.** `tag_summary` says whether tagging is `complete`. Every tag is stored, so you can spot-check a random sample and read the audit log. See [Checking the results](#checking-the-results). To correct a tag, tell Claude the item ID and the right tags; re-tagging replaces the old ones.
 
 What's *not* built yet: a recorded review status for each tag ("a person checked this"). That's first on the list under [What I'd add next](#what-id-add-next).
 
@@ -59,11 +59,21 @@ Each one is enforced in code, so it holds even if Claude is confused or the comm
 - **One rule for "done":** the same check that validates Claude's tags decides what still needs tagging, so "valid" and "done" can never disagree, even after the taxonomy changes.
 - **Data minimization:** only the one text column is stored. Names, emails, and IDs in other columns never reach the database or the model.
 - **Redaction:** email addresses and phone numbers in the text are replaced before storage.
-- **Folder confinement:** the server reads only from `data/`. `..`, absolute paths, and symlinks are refused.
-- **Size limit:** files over 5,000 rows are refused outright rather than partially loaded.
+- **Folder confinement:** the server reads only from `data/`. `..`, absolute paths, and symlinks pointing outside it are refused.
+- **Size limits:** files over 5,000 rows are refused outright rather than partially loaded, and Claude reads or tags at most 100 comments per call.
 - **No silent mismatches:** re-importing the same file is a no-op, but a *changed* file under the same name is refused. Matching rows by position would attach old tags to different comments.
 - **Audit log:** every tool call is recorded with its arguments and whether it worked. No tool takes comment text as an argument, so the log doesn't copy the data.
 - **Fail loudly:** a malformed taxonomy, a duplicate tag name, or a non-UTF-8 file gets a clear error, never a silent wrong answer.
+
+## What's in the repo
+
+| File | What it is |
+|---|---|
+| `server.py` | The MCP server: five tools and the guardrails, commented for a walkthrough |
+| `taxonomy.json` | The categories and tag definitions. Edited by people only |
+| `data/` | Where CSVs go. Only the fictional sample is committed |
+| `tests/test_server.py` | One test per guardrail, run through a real MCP client |
+| `requirements.txt`, `requirements-dev.txt` | Pinned dependencies to run the server, and to run the tests |
 
 ## Setup
 
@@ -72,7 +82,7 @@ Requires Python 3.10+.
 ```bash
 git clone https://github.com/mischegoss/sample-mcp
 cd sample-mcp
-python -m venv .venv
+python3 -m venv .venv            # Windows: py -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
@@ -82,6 +92,8 @@ pip install -r requirements.txt
 ```bash
 claude mcp add enablement-tagger -- /full/path/to/.venv/bin/python /full/path/to/server.py
 ```
+
+On Windows, the Python path is `\full\path\to\.venv\Scripts\python.exe`.
 
 **Claude Desktop:** add this to `claude_desktop_config.json` (Settings → Developer → Edit Config), then restart:
 
@@ -106,9 +118,25 @@ The repo includes 40 fictional office-hours questions in `data/sample_office_hou
 
 To use your own data, put a CSV in `data/` and tell Claude the file name and which column holds the text. If the file changes later, save the new version under a new name. To start over, delete `enablement.db`.
 
+## Checking the results
+
+Before you share a report, spot-check a random sample of tagged comments, and look at what was called. Both commands work on macOS and Linux. On Windows, open `enablement.db` in a free viewer such as [DB Browser for SQLite](https://sqlitebrowser.org) and run the same queries.
+
+```bash
+# 10 random tagged comments, with their tags
+sqlite3 enablement.db "SELECT i.item_id, i.text, group_concat(t.tag, ', ') FROM items i JOIN item_tags t USING (item_id) GROUP BY i.item_id ORDER BY random() LIMIT 10;"
+
+# The 20 most recent tool calls
+sqlite3 enablement.db "SELECT at, tool, outcome FROM audit_log ORDER BY id DESC LIMIT 20;"
+```
+
 ## Customizing the taxonomy
 
-`taxonomy.json` has categories. Each category has a `description`, a `multi_select` setting (`true` = several tags allowed, `false` = exactly one), and its `tags` with a definition for each. Claude tags by the definitions, so clear definitions mean consistent tagging. Tag names must be unique across categories. The server checks this and refuses a taxonomy that breaks it.
+`taxonomy.json` has an optional `about` note and a set of categories. Each category has a `description`, a `multi_select` setting (`true` = several tags allowed, `false` = exactly one), and its `tags` with a definition for each.
+
+- **Clear definitions mean consistent tagging.** Claude tags by the definitions, not the tag names.
+- **Tag names must be unique across categories.** The server checks this and refuses a taxonomy that breaks it.
+- **You can change it at any time.** Comments whose tags no longer fit go back into the queue automatically.
 
 ## Tests
 
@@ -117,12 +145,12 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The 21 tests cover each guardrail above, through a real MCP client, the same way Claude calls the server.
+The 23 tests cover each guardrail above, through a real MCP client, the same way Claude calls the server. Each test was checked by breaking the guardrail it covers and confirming the test fails.
 
 ## Data handling
 
 - **What leaves your machine:** the comment text Claude reads goes to the model provider under the terms of your Claude account. Use an account your organization has approved for the data.
-- **What's stored:** `enablement.db` holds the redacted comment text, the tags, and the audit log. Delete the file to erase everything.
+- **What's stored:** `enablement.db` holds the redacted comment text, the tags, and the audit log. Deleting it erases everything the server stored. Your original CSV in `data/` is never changed, so it still contains whatever it had, names and emails included. Delete it separately when you're done.
 - **What's never committed:** `.gitignore` keeps your data files and the database out of Git. Only the fictional sample is tracked.
 - **Employee feedback:** check with Legal or Privacy before analyzing it. Survey comments that were promised anonymity need extra care, even with names removed.
 
