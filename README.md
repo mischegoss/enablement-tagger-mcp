@@ -194,3 +194,7 @@ Deliberately left out to keep this to one job:
 4. **Small-group suppression:** hide counts under 5 so survey reports can't single anyone out.
 5. **Retention and deletion:** expire old data automatically.
 6. **Team use:** SSO, roles, a managed database, and audit logs sent to a central system.
+
+## License
+
+[MIT](LICENSE). Use it, change it, share it.
