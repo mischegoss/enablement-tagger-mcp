@@ -44,7 +44,7 @@ get_taxonomy -> import_csv -> get_untagged_items -> tag_items -> tag_summary
 
 Claude does the reading. People keep control of three things:
 
-1. **A person owns the taxonomy.** Claude has no tool that can change `taxonomy.json`. Only a person editing the file can add, rename, or remove a tag. If a tag is renamed after tagging, `tag_summary` lists the old one under `retired_tags_still_in_use` so those items get re-tagged instead of quietly dropping out of the counts.
+1. **A person owns the taxonomy.** Claude has no tool that can change `taxonomy.json`. Only a person editing the file can add, rename, or remove a tag. When the taxonomy changes, any comment whose tags no longer fit (a renamed tag, a new category) automatically goes back into the `get_untagged_items` queue, and `tag_summary` lists any old tags under `retired_tags_still_in_use`. Nothing quietly drops out of the counts.
 2. **A person approves the actions.** MCP clients like Claude Desktop and Claude Code ask before running a tool. Keep that on, especially for `import_csv`, so you see which file is being loaded.
 3. **A person checks the results before they're shared.** Every tag is stored, so you can spot-check individual comments before reporting. `tag_summary` says whether tagging is `complete`, and the audit log shows every call that was made.
 
@@ -56,10 +56,12 @@ Each one is enforced in code, so it holds even if Claude is confused or the comm
 
 - **Only real tags:** a tag not in the taxonomy is rejected with a reason.
 - **Complete classifications:** every item needs a tag from every category, and single-choice categories take exactly one. An item can't be "tagged" with nothing and vanish from the counts.
+- **One rule for "done":** the same check that validates Claude's tags decides what still needs tagging, so "valid" and "done" can never disagree, even after the taxonomy changes.
 - **Data minimization:** only the one text column is stored. Names, emails, and IDs in other columns never reach the database or the model.
 - **Redaction:** email addresses and phone numbers in the text are replaced before storage.
 - **Folder confinement:** the server reads only from `data/`. `..`, absolute paths, and symlinks are refused.
 - **Size limit:** files over 5,000 rows are refused outright rather than partially loaded.
+- **No silent mismatches:** re-importing the same file is a no-op, but a *changed* file under the same name is refused. Matching rows by position would attach old tags to different comments.
 - **Audit log:** every tool call is recorded with its arguments and whether it worked. No tool takes comment text as an argument, so the log doesn't copy the data.
 - **Fail loudly:** a malformed taxonomy, a duplicate tag name, or a non-UTF-8 file gets a clear error, never a silent wrong answer.
 
@@ -102,7 +104,7 @@ The repo includes 40 fictional office-hours questions in `data/sample_office_hou
 
 > Which topics come up most, and which ones most often need a guide?
 
-To use your own data, put a CSV in `data/` and tell Claude the file name and which column holds the text. To start over, delete `enablement.db`.
+To use your own data, put a CSV in `data/` and tell Claude the file name and which column holds the text. If the file changes later, save the new version under a new name. To start over, delete `enablement.db`.
 
 ## Customizing the taxonomy
 
@@ -115,7 +117,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The 17 tests cover each guardrail above, through a real MCP client, the same way Claude calls the server.
+The 21 tests cover each guardrail above, through a real MCP client, the same way Claude calls the server.
 
 ## Data handling
 
