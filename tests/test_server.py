@@ -117,6 +117,18 @@ def test_invalid_tags_are_rejected_with_reasons_and_valid_ones_still_save():
     assert result["remaining"] == 39
 
 
+def test_the_same_item_twice_in_one_batch_is_rejected():
+    load_sample()
+    result = ok("tag_items", {"assignments": [
+        {"item_id": 1, "tags": ["prompting", "quick-answer"]},
+        {"item_id": 1, "tags": ["model-choice", "needs-guide"]},
+    ]})
+    assert result["saved"] == 1
+    assert "twice" in result["errors"][0]["error"]
+    topics = {r["tag"]: r["count"] for r in ok("tag_summary")["categories"]["topic"]}
+    assert (topics["prompting"], topics["model-choice"]) == (1, 0)  # the first decision stands
+
+
 # --- Guardrail: only a person changes the taxonomy --------------------------
 
 def test_claude_has_no_tool_that_writes_the_taxonomy(sandbox):
@@ -127,19 +139,46 @@ def test_claude_has_no_tool_that_writes_the_taxonomy(sandbox):
     assert (sandbox / "taxonomy.json").read_text() == before
 
 
-def test_retired_tags_are_flagged_after_a_person_edits_the_taxonomy(sandbox):
+def edit_taxonomy(sandbox, change):
+    taxonomy = json.loads((sandbox / "taxonomy.json").read_text())
+    change(taxonomy)
+    (sandbox / "taxonomy.json").write_text(json.dumps(taxonomy))
+
+
+def test_renamed_tag_sends_its_comments_back_for_retagging(sandbox):
+    load_sample()
+    ok("tag_items", {"assignments": [
+        {"item_id": 1, "tags": ["prompting", "quick-answer"]},
+        {"item_id": 2, "tags": ["model-choice", "quick-answer"]},
+    ]})
+    assert ok("get_untagged_items")["remaining"] == 38
+
+    # A person renames "prompting" to "prompt-writing".
+    edit_taxonomy(sandbox, lambda t: t["categories"]["topic"]["tags"].update(
+        {"prompt-writing": t["categories"]["topic"]["tags"].pop("prompting")}))
+
+    summary = ok("tag_summary")
+    assert summary["retired_tags_still_in_use"] == ["prompting"]
+    assert (summary["tagged_items"], summary["needs_tagging"]) == (1, 39)  # item 1 no longer counts
+    batch = ok("get_untagged_items", {"limit": 1})
+    assert (batch["items"][0]["item_id"], batch["remaining"]) == (1, 39)   # ...and it's back in the queue
+
+
+def test_new_category_sends_every_comment_back_for_retagging(sandbox):
     load_sample()
     ok("tag_items", {"assignments": [{"item_id": 1, "tags": ["prompting", "quick-answer"]}]})
-    taxonomy = json.loads((sandbox / "taxonomy.json").read_text())
-    taxonomy["categories"]["topic"]["tags"]["prompt-writing"] = taxonomy["categories"]["topic"]["tags"].pop("prompting")
-    (sandbox / "taxonomy.json").write_text(json.dumps(taxonomy))
-    assert ok("tag_summary")["retired_tags_still_in_use"] == ["prompting"]
+    edit_taxonomy(sandbox, lambda t: t["categories"].update(
+        {"audience": {"description": "Who asked.", "multi_select": False,
+                      "tags": {"engineer": "An engineer.", "non-engineer": "Anyone else."}}}))
+    assert ok("tag_summary")["tagged_items"] == 0
+    assert ok("get_untagged_items")["remaining"] == 40
 
 
 @pytest.mark.parametrize("bad_taxonomy, message", [
     ("{not json", "malformed"),
     ('{"categories": {"a": {"tags": {"x": "d"}}, "b": {"tags": {"x": "d"}}}}', "in both 'a' and 'b'"),
     ('{"categories": {"a": {"tags": {}}}}', "has no tags"),
+    ('{"categories": {}}', "has no categories"),
 ])
 def test_a_broken_taxonomy_fails_loudly(sandbox, bad_taxonomy, message):
     (sandbox / "taxonomy.json").write_text(bad_taxonomy)
@@ -162,6 +201,17 @@ def test_only_the_text_column_is_stored_and_personal_details_are_removed(sandbox
 def test_reimporting_the_same_file_does_not_duplicate():
     load_sample()
     assert load_sample() == {"file": SAMPLE, "imported": 0, "already_loaded": 40, "blank_rows": 0, "redactions": 0}
+
+
+def test_a_changed_file_under_the_same_name_is_refused(sandbox):
+    write(sandbox, "survey.csv", "text\nFirst comment\nSecond comment\n")
+    ok("import_csv", {"path": "survey.csv"})
+    ok("tag_items", {"assignments": [{"item_id": 2, "tags": ["prompting", "quick-answer"]}]})
+    # Someone inserts a row at the top. Matching by position would now pin
+    # item 2's tags on "First comment". The server refuses instead.
+    write(sandbox, "survey.csv", "text\nNew comment\nFirst comment\nSecond comment\n")
+    assert "different version" in error("import_csv", {"path": "survey.csv"})
+    assert ok("tag_summary")["total_items"] == 2  # nothing changed
 
 
 # --- Guardrail: the server only reads what it should --------------------------
