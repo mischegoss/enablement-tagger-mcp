@@ -1,4 +1,5 @@
 {
+  "about": "The categories Claude must use. Only a person edits this file; the server gives Claude no way to change it. Every comment gets at least one tag from each category. Tag names must be unique across categories.",
   "categories": {
     "topic": {
       "description": "What the comment is about. Pick every topic that genuinely applies.",
@@ -8,8 +9,8 @@
         "prompting": "Writing, structuring, or improving prompts and instructions.",
         "coding-assistants": "AI coding tools in the IDE or terminal: completions, agents, code review.",
         "integrations": "Connecting AI tools to other systems: MCP servers, connectors, APIs, plugins.",
-        "access-licensing": "Getting a seat, license tiers, permissions, or which plan someone is on.",
-        "data-privacy": "What data is safe to share, retention, confidentiality, or compliance.",
+        "access-and-seats": "Getting access, license tiers, seats, permissions, or which plan someone is on.",
+        "data-and-compliance": "What's allowed: sharing data, confidentiality, retention, IP and ownership of output, or compliance.",
         "model-choice": "Which model or tool to use for a task, or comparing them.",
         "workflow-automation": "Automating a repeatable task or multi-step process with AI.",
         "program-feedback": "Comments about the enablement program itself: sessions, timing, materials."
@@ -20,9 +21,10 @@
       "multi_select": false,
       "tags": {
         "quick-answer": "A sentence or a link would resolve it.",
-        "needs-guide": "Needs a written walkthrough, example, or template.",
+        "needs-guide": "Needs a new or updated written guide, example, or template.",
         "needs-training": "Signals a broader skill gap better handled by a session or course.",
-        "needs-escalation": "Needs action from another team (IT, Legal, Security, the vendor).",
+        "program-change": "Calls for a change to the enablement program itself: timing, format, level, or materials.",
+        "needs-escalation": "Needs action or a decision from another team (IT, Legal, Security, the vendor).",
         "no-action": "Informational or praise; nothing to do."
       }
     }
