@@ -1,0 +1,41 @@
+{
+  "categories": {
+    "topic": {
+      "description": "What the item is about. Pick every topic that genuinely applies.",
+      "multi_select": true,
+      "tags": {
+        "getting-started": "First-time setup, onboarding, or 'where do I begin' questions.",
+        "prompting": "Writing, structuring, or improving prompts and instructions.",
+        "coding-assistants": "AI coding tools in the IDE or terminal: completions, agents, code review.",
+        "integrations": "Connecting AI tools to other systems: MCP servers, connectors, APIs, plugins.",
+        "access-licensing": "Getting a seat, license tiers, permissions, or which plan someone is on.",
+        "data-privacy": "What data is safe to share, retention, confidentiality, or compliance.",
+        "model-choice": "Which model or tool to use for a task, or comparing them.",
+        "workflow-automation": "Automating a repeatable task or multi-step process with AI."
+      }
+    },
+    "intent": {
+      "description": "What the person wants. Pick exactly one.",
+      "multi_select": false,
+      "tags": {
+        "how-to": "Wants to learn how to do something.",
+        "troubleshooting": "Something is broken or behaving unexpectedly.",
+        "access-request": "Asking to be given access or a license.",
+        "policy-question": "Asking whether something is allowed.",
+        "feature-request": "Asking for a capability, tool, or resource that does not exist yet.",
+        "feedback": "Sharing an opinion, praise, or complaint without a direct ask."
+      }
+    },
+    "follow_up": {
+      "description": "What kind of response this needs, judged from the item itself. Pick exactly one.",
+      "multi_select": false,
+      "tags": {
+        "quick-answer": "A sentence or a link would resolve it.",
+        "needs-guide": "Needs a written walkthrough, example, or template.",
+        "needs-training": "Signals a broader skill gap better handled by a session or course.",
+        "needs-escalation": "Needs action from another team (IT, Legal, Security, the vendor).",
+        "no-action": "Informational only; nothing to do."
+      }
+    }
+  }
+}
