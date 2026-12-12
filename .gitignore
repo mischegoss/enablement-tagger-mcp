@@ -2,6 +2,9 @@
 __pycache__/
 .pytest_cache/
 *.db
+*.db-journal
+.env
+.DS_Store
 
 # Real data never goes to GitHub. Only the fictional sample is tracked.
 data/*
