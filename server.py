@@ -10,8 +10,8 @@ numbers are guesses and nothing is saved. So this server splits the work:
     Python (determinism)  validates, stores, counts, redacts, and logs,
                           the parts that must come out the same every time.
 
-The result: every number in the final report comes from a database query,
-and every tag can be traced back to the comment it describes.
+The result: every number in the final report is computed by Python from the
+stored tags, and every tag can be traced back to the comment it describes.
 
 ONE RULE DECIDES WHAT "DONE" MEANS
 ----------------------------------
