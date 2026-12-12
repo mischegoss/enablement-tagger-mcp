@@ -1,5 +1,7 @@
 # Enablement Tagger MCP
 
+[![tests](https://github.com/mischegoss/sample-mcp/actions/workflows/tests.yml/badge.svg)](https://github.com/mischegoss/sample-mcp/actions/workflows/tests.yml)
+
 **Claude tags enablement feedback against your taxonomy. Python keeps the counts honest.**
 
 An MCP server for one job: turning a pile of office-hours questions or survey comments into a report whose numbers you can trust.
@@ -90,6 +92,7 @@ Each one is enforced in code, so it holds even if Claude is confused or the comm
 | `data/` | Where CSVs go. Only the fictional sample is committed |
 | `tests/test_server.py` | One test per guardrail, run through a real MCP client |
 | `docs/images/` | Screenshots used in this README |
+| `.github/workflows/tests.yml` | Runs the tests on every pull request |
 | `requirements.txt`, `requirements-dev.txt` | Pinned dependencies to run the server, and to run the tests |
 
 ## Setup
@@ -161,6 +164,8 @@ sqlite3 enablement.db "SELECT at, tool, outcome FROM audit_log ORDER BY id DESC 
 pip install -r requirements-dev.txt
 pytest
 ```
+
+The tests also run automatically on every pull request, on Python 3.10 and 3.13, through GitHub Actions (`.github/workflows/tests.yml`).
 
 The 23 tests cover each guardrail above, through a real MCP client, the same way Claude calls the server. Each test was checked by breaking the guardrail it covers and confirming the test fails.
 
