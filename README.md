@@ -1,6 +1,6 @@
 # Enablement Tagger MCP
 
-[![tests](https://github.com/mischegoss/sample-mcp/actions/workflows/tests.yml/badge.svg)](https://github.com/mischegoss/sample-mcp/actions/workflows/tests.yml)
+[![tests](https://github.com/mischegoss/enablement-tagger-mcp/actions/workflows/tests.yml/badge.svg)](https://github.com/mischegoss/enablement-tagger-mcp/actions/workflows/tests.yml)
 
 **Claude tags enablement feedback against your taxonomy. Python keeps the counts honest.**
 
@@ -100,8 +100,8 @@ Each one is enforced in code, so it holds even if Claude is confused or the comm
 Requires Python 3.10+.
 
 ```bash
-git clone https://github.com/mischegoss/sample-mcp
-cd sample-mcp
+git clone https://github.com/mischegoss/enablement-tagger-mcp
+cd enablement-tagger-mcp
 python3 -m venv .venv            # Windows: py -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
