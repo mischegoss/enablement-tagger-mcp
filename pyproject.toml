@@ -4,7 +4,7 @@
 
 [project]
 name = "enablement-tagger-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "MCP server: Claude tags enablement feedback, Python keeps the counts honest"
 requires-python = ">=3.10"  # tested on 3.10 and 3.13
 license = "MIT"

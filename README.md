@@ -42,6 +42,20 @@ get_taxonomy -> import_csv -> get_untagged_items -> tag_items -> tag_summary
 | `tag_items` | Validates and saves Claude's tags. Rejects invalid ones with a reason |
 | `tag_summary` | Counts per tag. The only numbers that belong in a report |
 
+Each tool carries a label that tells the connecting app what it does. Three only read (`get_taxonomy`, `get_untagged_items`, `tag_summary`), `import_csv` only adds, and `tag_items` can overwrite, because re-tagging replaces old tags. Labels are hints, not security. The [guardrails](#guardrails) do the enforcing.
+
+## What the server offers
+
+MCP servers can offer three things, each started by someone different. This one uses all three:
+
+| MCP feature | Who starts it | What's here |
+|---|---|---|
+| **Tools** | Claude | The five above |
+| **Resource** | You, or the app you use | `tagger://taxonomy`: the categories and definitions, to open and read. Nothing can write to it |
+| **Prompt** | You | `tag_feedback`: runs the whole workflow on one file, then stops and lists the close calls for you to check |
+
+The taxonomy is both a tool and a resource on purpose. The tool makes sure Claude can always get the rules. The resource lets a person open the same rules without asking Claude.
+
 ## See it run
 
 A real run in Claude Code on the 40 sample questions.
@@ -64,7 +78,7 @@ Claude does the reading. People keep control of three things:
 
 1. **A person owns the taxonomy.** Claude has no tool that can change `taxonomy.json`. Only a person editing the file can add, rename, or remove a tag. When the taxonomy changes, any comment whose tags no longer fit (a renamed tag, a new category) automatically goes back into the `get_untagged_items` queue, and `tag_summary` lists any old tags under `retired_tags_still_in_use`. Nothing quietly drops out of the counts.
 2. **A person approves the actions.** MCP clients like Claude Desktop and Claude Code ask before running a tool by default. Keep that on, especially for `import_csv`, so you see which file is being loaded.
-3. **A person checks the results before they're shared.** `tag_summary` says whether tagging is `complete`. Every tag is stored, so you can spot-check a random sample and read the audit log. See [Checking the results](#checking-the-results). To correct a tag, tell Claude the item ID and the right tags; re-tagging replaces the old ones.
+3. **A person checks the results before they're shared.** The `tag_feedback` prompt tells Claude to stop after the counts and list the tags that were close calls. `tag_summary` says whether tagging is `complete`. Every tag is stored, so you can spot-check a random sample and read the audit log. See [Checking the results](#checking-the-results). To correct a tag, tell Claude the item ID and the right tags; re-tagging replaces the old ones.
 
 What's *not* built yet: a recorded review status for each tag ("a person checked this"). That's first on the list under [What I'd add next](#what-id-add-next).
 
@@ -87,10 +101,10 @@ Each one is enforced in code, so it holds even if Claude is confused or the comm
 
 | File | What it is |
 |---|---|
-| `server.py` | The MCP server: five tools and the guardrails, commented for a walkthrough |
+| `server.py` | The MCP server: five tools, one resource, one prompt, and the guardrails, commented for a walkthrough |
 | `taxonomy.json` | The categories and tag definitions. Edited by people only |
 | `data/` | Where CSVs go. Only the fictional sample is committed |
-| `tests/test_server.py` | One test per guardrail, run through a real MCP client |
+| `tests/test_server.py` | Tests for every guardrail and MCP feature, run through a real MCP client |
 | `docs/images/` | Screenshots used in this README |
 | `.github/workflows/tests.yml` | Runs the tests on every pull request |
 | `requirements.txt`, `requirements-dev.txt` | Pinned dependencies to run the server, and to run the tests |
@@ -136,6 +150,14 @@ The repo includes 40 fictional office-hours questions in `data/sample_office_hou
 
 > Which topics come up most, and which ones most often need a guide?
 
+Or run the built-in prompt, which does both and ends with a list to check. In Claude Code, type:
+
+```
+/mcp__enablement-tagger__tag_feedback sample_office_hours_questions.csv question
+```
+
+The first value is the file name, the second is the column that holds the text.
+
 To use your own data, put a CSV in `data/` and tell Claude the file name and which column holds the text. If the file changes later, save the new version under a new name. To start over, delete `enablement.db`.
 
 ## Checking the results
@@ -167,9 +189,9 @@ pytest
 
 The tests also run automatically on every pull request, on Python 3.10 and 3.13, through GitHub Actions (`.github/workflows/tests.yml`).
 
-The 23 tests cover each guardrail above, through a real MCP client, the same way Claude calls the server. Each test was checked by breaking the guardrail it covers and confirming the test fails.
+The 30 tests cover each guardrail above, plus the resource, the prompt, and the tool labels, through a real MCP client, the same way Claude calls the server. Each test was checked by breaking the thing it covers and confirming the test fails.
 
-![pytest output: collected 23 items, 23 passed](docs/images/01-tests-pass.png)
+![pytest output: collected 30 items, 30 passed](docs/images/01-tests-pass.png)
 
 ## Data handling
 
